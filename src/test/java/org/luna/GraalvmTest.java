@@ -3,6 +3,7 @@ package org.luna;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.Value;
 import org.junit.jupiter.api.Test;
+import org.luna.logger.SandboxLogger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,6 +68,28 @@ public class GraalvmTest {
             Value selectedFunction = context.getBindings("js").getMember("main");
             int result = selectedFunction.execute(true).asInt();
             assertEquals(100, result);
+        }
+    }
+
+    @Test
+    void test_eval_inject_java_object() {
+        try (Context context = Context.create()) {
+            Value bindings = context.getBindings("js");
+            SandboxLogger sandboxLogger = new SandboxLogger();
+            bindings.putMember("logger", sandboxLogger);
+            context.eval("js", """
+                    function main(data) {
+                        logger.info("main method executed. data is %s", data);
+                        if (data === -1) {
+                            logger.error("bad data. data is %s", data);
+                            return -1;
+                        }
+                        return 0;
+                    }
+                    """);
+            Value mainFunction = bindings.getMember("main");
+            assertEquals(0, mainFunction.execute(1).asInt());
+            assertEquals(-1, mainFunction.execute(-1).asInt());
         }
     }
 }
